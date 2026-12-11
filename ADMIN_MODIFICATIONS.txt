@@ -1,0 +1,72 @@
+CVVEN - MODIFICATIONS DE L'ESPACE ADMINISTRATION
+================================================
+
+Objectif
+--------
+Améliorer uniquement l'espace d'administration. Les pages publiques de réservation,
+les pages publiques des villages et leur fonctionnement n'ont pas été volontairement
+modifiés.
+
+1. AUTHENTIFICATION ET PROTECTION
+---------------------------------
+- Ajout d'un filtre AdminAuth pour protéger tout le groupe de routes /admin.
+- Une personne non connectée est redirigée vers /login.
+- Régénération de l'identifiant de session après une connexion réussie.
+- Déconnexion déplacée en POST afin d'éviter une déconnexion déclenchée par un simple lien.
+- Possibilité de configurer CVVEN_ADMIN_USERNAME et CVVEN_ADMIN_PASSWORD_HASH dans .env.
+- Activation du filtre CSRF global et des en-têtes de sécurité.
+- Les actions de suppression de l'administration passent en POST.
+
+IMPORTANT : pour renforcer l'accès, définir dans .env un nom d'utilisateur et un hash
+de mot de passe créé avec password_hash(). Tant qu'aucun hash n'est configuré, le
+mode de démonstration historique admin/admin123 reste accepté pour ne pas bloquer
+l'installation existante. Il faut remplacer ce mode avant une mise en production.
+
+2. GESTION DES RÉSERVATIONS
+---------------------------
+- Nouvelle page /admin/reservations.
+- Liste détaillée : numéro, client, village, chambre, dates, quantité, prix et statut.
+- Recherche par nom, prénom ou numéro de réservation.
+- Filtre par statut.
+- Modification rapide du statut : En attente, Confirmée ou Annulée.
+- Suppression d'une réservation avec confirmation.
+- Affichage des noms de village et de chambre au lieu des seuls identifiants.
+
+3. GESTION DES SERVICES
+-----------------------
+- Nouveau module /admin/services.
+- Liste des services avec leur village.
+- Ajout, modification et suppression.
+- Vérification du nom du service et de l'existence du village associé.
+
+4. TABLEAU DE BORD
+------------------
+- Comptage des villages, chambres, services et réservations.
+- Comptage des réservations confirmées, en attente et annulées.
+- Estimation du total des prix des réservations confirmées.
+- Affichage des dernières réservations (vue actualisée à prévoir).
+
+5. FICHIERS AJOUTÉS
+-------------------
+- app/Filters/AdminAuth.php
+- app/Controllers/Admin/Reservations.php
+- app/Controllers/Admin/Services.php
+- app/Views/admin/reservations/index.php
+- app/Views/admin/services/index.php
+- app/Views/admin/services/form.php
+
+6. FICHIERS MODIFIÉS
+--------------------
+- app/Config/Routes.php
+- app/Config/Filters.php
+- app/Controllers/Auth.php
+- app/Controllers/Admin/Dashboard.php
+
+7. VÉRIFICATIONS ET LIMITES
+--------------------------
+- Les changements ont été enregistrés dans une branche dédiée.
+- Les tests PHP/CodeIgniter et les tests en navigateur doivent encore être exécutés.
+- Le calcul de revenu correspond à la somme des prix_total des réservations
+  confirmées ; il ne remplace pas une comptabilité.
+- La structure SQL existante est réutilisée : aucune migration SQL n'est nécessaire
+  pour les fonctionnalités ajoutées dans cette série.
