@@ -105,7 +105,7 @@ class Reservation extends BaseController
         }
 
         // Afficher la page
-        return view('reservation', [
+        return view('site/reservations/form', [
             'village' => $village,
             'chambre' => $chambre,
             'prix' => $prix,
@@ -240,7 +240,7 @@ class Reservation extends BaseController
         }
 
         // Afficher la confirmation
-        return view('confirmation', [
+        return view('site/reservations/confirmation', [
             'village' => $village,
             'chambre' => $chambre,
             'dateArrivee' => $dateArrivee,
@@ -276,7 +276,7 @@ class Reservation extends BaseController
             ->get()
             ->getResultArray();
 
-        return view('reservations', [
+        return view('site/reservations/index', [
             'reservations' => $reservations
         ]);
     }
@@ -354,7 +354,7 @@ class Reservation extends BaseController
             return "Erreur : réservation introuvable.";
         }
 
-        return view('modifier_reservation', [
+        return view('site/reservations/edit', [
             'reservation' => $reservation
         ]);
     }

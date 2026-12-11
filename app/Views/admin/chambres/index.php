@@ -109,12 +109,6 @@
                         <td>
                             <?= esc($chambre['capacite']) ?>
 
-                            <?php if ($chambre['capacite'] == 1): ?>
-                                personne
-                            <?php else: ?>
-                                personnes
-                            <?php endif; ?>
-
                         </td>
 
                         <td>

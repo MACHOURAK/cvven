@@ -14,7 +14,7 @@ class Villages extends BaseController
 
         $villages = $model->findAll();
 
-        return view('villages', [
+        return view('site/villages/index', [
             'villages' => $villages
         ]);
     }
@@ -48,7 +48,7 @@ class Villages extends BaseController
         $village['chambres'] = $chambres;
         $village['services'] = $services;
 
-        return view('village', [
+        return view('site/villages/show', [
             'village' => $village
         ]);
     }
