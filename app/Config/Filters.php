@@ -28,8 +28,10 @@ class Filters extends BaseFilters
         'after' => ['pagecache', 'performance', 'toolbar'],
     ];
 
+    // CSRF est appliqué aux routes de connexion et d'administration uniquement.
+    // Les formulaires publics existants ne sont donc pas impactés.
     public array $globals = [
-        'before' => ['csrf'],
+        'before' => [],
         'after' => ['secureheaders'],
     ];
 

@@ -1,52 +1,69 @@
 CVVEN - MODIFICATIONS DE L'ESPACE ADMINISTRATION
 ================================================
 
-Objectif
---------
-Améliorer uniquement l'espace d'administration. Les pages publiques de réservation,
-les pages publiques des villages et leur fonctionnement n'ont pas été volontairement
-modifiés.
+Périmètre
+---------
+Les changements fonctionnels concernent uniquement l'espace d'administration.
+Les pages publiques de réservation et des villages n'ont pas été modifiées.
 
-1. AUTHENTIFICATION ET PROTECTION
----------------------------------
-- Ajout d'un filtre AdminAuth pour protéger tout le groupe de routes /admin.
-- Une personne non connectée est redirigée vers /login.
+1. AUTHENTIFICATION ET SÉCURITÉ
+-------------------------------
+- Ajout du filtre App\Filters\AdminAuth pour protéger toutes les routes /admin.
+- Redirection vers /login si l'utilisateur n'est pas connecté.
 - Régénération de l'identifiant de session après une connexion réussie.
-- Déconnexion déplacée en POST afin d'éviter une déconnexion déclenchée par un simple lien.
-- Possibilité de configurer CVVEN_ADMIN_USERNAME et CVVEN_ADMIN_PASSWORD_HASH dans .env.
-- Activation du filtre CSRF global et des en-têtes de sécurité.
-- Les actions de suppression de l'administration passent en POST.
+- Déconnexion par formulaire POST plutôt que par lien GET.
+- Ajout d'une configuration possible avec CVVEN_ADMIN_USERNAME et
+  CVVEN_ADMIN_PASSWORD_HASH dans le fichier .env.
+- Vérification du mot de passe avec password_verify() lorsqu'un hash est configuré.
+- Protection CSRF appliquée aux routes de connexion et d'administration.
+- En-têtes de sécurité activés.
+- Les suppressions des villages, chambres, réservations et services utilisent POST.
+- Ajout des jetons CSRF dans les formulaires d'administration.
 
-IMPORTANT : pour renforcer l'accès, définir dans .env un nom d'utilisateur et un hash
-de mot de passe créé avec password_hash(). Tant qu'aucun hash n'est configuré, le
-mode de démonstration historique admin/admin123 reste accepté pour ne pas bloquer
-l'installation existante. Il faut remplacer ce mode avant une mise en production.
+IMPORTANT - ACCÈS DE DÉMONSTRATION
+----------------------------------
+Pour ne pas bloquer l'accès actuel, si CVVEN_ADMIN_PASSWORD_HASH n'est pas défini,
+l'ancien mot de passe de démonstration admin123 reste accepté pour l'utilisateur
+admin. Ce mode est réservé au développement. Avant une mise en production, définir
+CVVEN_ADMIN_USERNAME et CVVEN_ADMIN_PASSWORD_HASH dans .env avec un hash généré
+par password_hash('votre-mot-de-passe', PASSWORD_DEFAULT).
 
 2. GESTION DES RÉSERVATIONS
 ---------------------------
 - Nouvelle page /admin/reservations.
-- Liste détaillée : numéro, client, village, chambre, dates, quantité, prix et statut.
-- Recherche par nom, prénom ou numéro de réservation.
-- Filtre par statut.
-- Modification rapide du statut : En attente, Confirmée ou Annulée.
+- Affichage du numéro, du client, du village, de la chambre, des dates, de la quantité,
+  du prix total et du statut.
+- Recherche par nom, prénom ou numéro.
+- Filtre par statut : En attente, Confirmée, Annulée.
+- Modification rapide du statut.
 - Suppression d'une réservation avec confirmation.
-- Affichage des noms de village et de chambre au lieu des seuls identifiants.
+- Correspondance des identifiants village/chambre avec leurs noms.
 
 3. GESTION DES SERVICES
------------------------
+----------------------
 - Nouveau module /admin/services.
-- Liste des services avec leur village.
+- Liste des services avec le village associé.
 - Ajout, modification et suppression.
-- Vérification du nom du service et de l'existence du village associé.
+- Vérification du nom et de l'existence du village sélectionné.
 
 4. TABLEAU DE BORD
 ------------------
-- Comptage des villages, chambres, services et réservations.
-- Comptage des réservations confirmées, en attente et annulées.
-- Estimation du total des prix des réservations confirmées.
-- Affichage des dernières réservations (vue actualisée à prévoir).
+- Statistiques : villages, chambres, services et réservations.
+- Répartition des réservations confirmées, en attente et annulées.
+- Montant cumulé des réservations confirmées (calcul basé sur prix_total).
+- Tableau des huit dernières réservations.
+- Accès rapide aux quatre modules de gestion.
 
-5. FICHIERS AJOUTÉS
+5. AMÉLIORATION DES PAGES ADMIN EXISTANTES
+------------------------------------------
+- Présentation harmonisée avec Bootstrap et affichage responsive.
+- Messages de succès et d'erreur.
+- Confirmation avant suppression.
+- Suppression via POST avec protection CSRF.
+- Ajout des jetons CSRF dans les formulaires d'ajout et de modification.
+- Boutons d'accès vers les autres espaces d'administration.
+
+6. FICHIERS AJOUTÉS
 -------------------
 - app/Filters/AdminAuth.php
 - app/Controllers/Admin/Reservations.php
@@ -54,19 +71,33 @@ l'installation existante. Il faut remplacer ce mode avant une mise en production
 - app/Views/admin/reservations/index.php
 - app/Views/admin/services/index.php
 - app/Views/admin/services/form.php
+- ADMIN_MODIFICATIONS.txt
 
-6. FICHIERS MODIFIÉS
+7. FICHIERS MODIFIÉS
 --------------------
 - app/Config/Routes.php
 - app/Config/Filters.php
 - app/Controllers/Auth.php
 - app/Controllers/Admin/Dashboard.php
+- app/Views/auth/login.php
+- app/Views/admin/dashboard.php
+- app/Views/admin/villages/index.php
+- app/Views/admin/villages/ajouter.php
+- app/Views/admin/villages/modifier.php
+- app/Views/admin/chambres/index.php
+- app/Views/admin/chambres/ajouter.php
+- app/Views/admin/chambres/modifier.php
 
-7. VÉRIFICATIONS ET LIMITES
---------------------------
-- Les changements ont été enregistrés dans une branche dédiée.
-- Les tests PHP/CodeIgniter et les tests en navigateur doivent encore être exécutés.
-- Le calcul de revenu correspond à la somme des prix_total des réservations
-  confirmées ; il ne remplace pas une comptabilité.
-- La structure SQL existante est réutilisée : aucune migration SQL n'est nécessaire
-  pour les fonctionnalités ajoutées dans cette série.
+8. BASE DE DONNÉES
+------------------
+- Aucune table ou colonne SQL supplémentaire n'est requise pour ces ajouts.
+- Les tables existantes reservations, villages, chambres et services sont réutilisées.
+
+9. TESTS ET LIMITES
+-------------------
+- Les fichiers ont été enregistrés sur la branche feature/admin-complete.
+- Les tests automatisés PHP/CodeIgniter et les tests en navigateur n'ont pas encore
+  été exécutés : le fonctionnement complet doit être vérifié avant fusion/déploiement.
+- Le montant confirmé est une indication calculée à partir des réservations marquées
+  comme confirmées ; ce n'est pas un état comptable.
+- Le mode de connexion de démonstration doit être remplacé par un hash avant production.
