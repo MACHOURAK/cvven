@@ -4,16 +4,13 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Models\ReservationModel;
-use App\Models\VillageModel;
 use App\Models\ChambreModel;
 
 class Reservations extends BaseController
 {
     public function index()
     {
-        $model = new ReservationModel();
-        $builder = $model->builder();
-
+        $builder = (new ReservationModel())->builder();
         $search = trim((string) $this->request->getGet('q'));
         $statut = trim((string) $this->request->getGet('statut'));
 
@@ -24,14 +21,13 @@ class Reservations extends BaseController
                 ->orLike('id', $search)
                 ->groupEnd();
         }
-
         if ($statut !== '') {
             $builder->where('statut', $statut);
         }
 
         $reservations = $builder->orderBy('id', 'DESC')->get()->getResultArray();
-        $villages = (new VillageModel())->findAll();
-        $chambres = (new ChambreModel())->findAll();
+        $villages = db_connect()->table('villages')->get()->getResultArray();
+        $chambres = db_connect()->table('chambres')->get()->getResultArray();
 
         $villageNames = [];
         foreach ($villages as $village) {
@@ -53,30 +49,91 @@ class Reservations extends BaseController
 
     public function changerStatut(int $id)
     {
-        $reservation = (new ReservationModel())->find($id);
-        if (! $reservation) {
-            return redirect()->to('/admin/reservations')->with('error', 'Réservation introuvable.');
-        }
-
-        $nouveauStatut = (string) $this->request->getPost('statut');
+        $db = db_connect();
+        $reservationModel = new ReservationModel();
+        $chambreModel = new ChambreModel();
+        $nouveauStatut = trim((string) $this->request->getPost('statut'));
         $statutsAutorises = ['En attente', 'Confirmée', 'Annulée'];
 
         if (! in_array($nouveauStatut, $statutsAutorises, true)) {
             return redirect()->to('/admin/reservations')->with('error', 'Statut non valide.');
         }
 
-        (new ReservationModel())->update($id, ['statut' => $nouveauStatut]);
-        return redirect()->to('/admin/reservations')->with('success', 'Statut de la réservation mis à jour.');
+        $db->transBegin();
+        $reservation = $db->table('reservations')->where('id', $id)->get()->getRowArray();
+        if (! $reservation) {
+            $db->transRollback();
+            return redirect()->to('/admin/reservations')->with('error', 'Réservation introuvable.');
+        }
+
+        $chambre = $db->table('chambres')->where('id', $reservation['chambre_id'])->get()->getRowArray();
+        if (! $chambre) {
+            $db->transRollback();
+            return redirect()->to('/admin/reservations')->with('error', 'Chambre associée introuvable.');
+        }
+
+        $ancienStatut = mb_strtolower(trim((string) $reservation['statut']));
+        $nouveauStatutNormalise = mb_strtolower($nouveauStatut);
+        $ancienActif = ! in_array($ancienStatut, ['annulée', 'annulee'], true);
+        $nouveauActif = $nouveauStatutNormalise !== 'annulée';
+
+        // Une réservation active occupe déjà le stock. Une annulation le libère.
+        if ($ancienActif && ! $nouveauActif) {
+            $db->table('chambres')->where('id', $chambre['id'])->update([
+                'nombre_disponible' => (int) $chambre['nombre_disponible'] + (int) $reservation['nombre_chambres'],
+            ]);
+        } elseif (! $ancienActif && $nouveauActif) {
+            $quantite = (int) $reservation['nombre_chambres'];
+            if ((int) $chambre['nombre_disponible'] < $quantite) {
+                $db->transRollback();
+                return redirect()->to('/admin/reservations')->with('error', 'Stock insuffisant pour réactiver cette réservation.');
+            }
+            $db->table('chambres')->where('id', $chambre['id'])->update([
+                'nombre_disponible' => (int) $chambre['nombre_disponible'] - $quantite,
+            ]);
+        }
+
+        $db->table('reservations')->where('id', $id)->update(['statut' => $nouveauStatut]);
+        if ($db->transStatus() === false) {
+            $db->transRollback();
+            return redirect()->to('/admin/reservations')->with('error', 'La mise à jour a échoué.');
+        }
+
+        $db->transCommit();
+        return redirect()->to('/admin/reservations')->with('success', 'Statut mis à jour.');
     }
 
     public function supprimer(int $id)
     {
-        $model = new ReservationModel();
-        if (! $model->find($id)) {
+        $db = db_connect();
+        $db->transBegin();
+
+        $reservation = $db->table('reservations')->where('id', $id)->get()->getRowArray();
+        if (! $reservation) {
+            $db->transRollback();
             return redirect()->to('/admin/reservations')->with('error', 'Réservation introuvable.');
         }
 
-        $model->delete($id);
-        return redirect()->to('/admin/reservations')->with('success', 'Réservation supprimée.');
+        $isCancelled = in_array(
+            mb_strtolower(trim((string) $reservation['statut'])),
+            ['annulée', 'annulee'],
+            true
+        );
+
+        if (! $isCancelled) {
+            $db->table('chambres')
+                ->where('id', $reservation['chambre_id'])
+                ->set('nombre_disponible', 'nombre_disponible + ' . (int) $reservation['nombre_chambres'], false)
+                ->update();
+        }
+
+        $db->table('reservations')->where('id', $id)->delete();
+        if ($db->transStatus() === false) {
+            $db->transRollback();
+            return redirect()->to('/admin/reservations')->with('error', 'La suppression a échoué.');
+        }
+
+        $db->transCommit();
+        return redirect()->to('/admin/reservations')->with('success', 'Réservation supprimée et stock ajusté.');
     }
 }
